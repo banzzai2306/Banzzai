@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📦 Controle de Estoque</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;padding:20px}
+  .container{max-width:1200px;margin:0 auto;background:#fff;border-radius:15px;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden}
+  header{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;padding:30px;text-align:center}
+  h1{font-size:2.5em;margin-bottom:10px}
+  .content{padding:30px}
+  .config-section{background:#f8f9fa;padding:20px;border-radius:10px;margin-bottom:30px}
+  .config-section h2{color:#667eea;margin-bottom:15px}
+  .input-group{display:flex;gap:10px;margin-bottom:15px;flex-wrap:wrap}
+  input[type=text],input[type=number],input[type=email]{flex:1;padding:12px;border:2px solid #e0e0e0;border-radius:8px;font-size:16px;min-width:200px}
+  input:focus{outline:none;border-color:#667eea}
+  button{padding:12px 25px;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:16px;font-weight:700;transition:transform .2s}
+  button:hover{transform:translateY(-2px);box-shadow:0 5px 15px rgba(102,126,234,.4)}
+  button:disabled{opacity:.6;cursor:not-allowed;transform:none}
+  .search-box{margin-bottom:20px}
+  .search-box input{width:100%}
+  table{width:100%;border-collapse:collapse;margin-top:20px}
+  th{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;padding:15px;text-align:left}
+  td{padding:15px;border-bottom:1px solid #e0e0e0}
+  tr:hover{background:#f8f9fa}
+  .low-stock{background:#fff3cd!important}
+  .critical-stock{background:#f8d7da!important}
+  .status-badge{padding:5px 10px;border-radius:5px;font-size:12px;font-weight:700}
+  .status-ok{background:#d4edda;color:#155724}
+  .status-low{background:#fff3cd;color:#856404}
+  .status-critical{background:#f8d7da;color:#721c24}
+  .actions button{padding:8px 15px;margin:0 5px;font-size:14px}
+  .btn-entrada{background:#28a745}
+  .btn-saida{background:#dc3545}
+  .btn-remove{background:#6c757d}
+  .btn-export{background:#17a2b8}
+  .modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:1000;justify-content:center;align-items:center}
+  .modal.active{display:flex}
+  .modal-content{background:#fff;padding:30px;border-radius:15px;max-width:500px;width:90%;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+  .modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+  .modal-header h3{color:#667eea}
+  .close-btn{background:none;color:#999;font-size:28px;padding:0;width:30px;height:30px;cursor:pointer;box-shadow:none}
+  .close-btn:hover{transform:none;box-shadow:none}
+  .alert{padding:20px;border-radius:10px;margin-bottom:20px}
+  .alert-warning{background:#fff3cd;border-left:5px solid #ffc107;color:#856404}
+  .alert-danger{background:#f8d7da;border-left:5px solid #dc3545;color:#721c24}
+  .alert-info{background:#d1ecf1;border-left:5px solid #17a2b8;color:#0c5460}
+  .alert h4{margin-bottom:10px}
+  .alert ul{margin-left:20px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:20px;margin-bottom:30px}
+  .stat-card{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;padding:20px;border-radius:10px;text-align:center}
+  .stat-card h3{font-size:2em;margin-bottom:5px}
+  .stat-card p{opacity:.9}
+  .info-box{background:#d1ecf1;border-left:5px solid #17a2b8;padding:15px;border-radius:5px;margin-bottom:20px;color:#0c5460}
+  .data-controls{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+  .progress-bar-bg{background:#e0e0e0;border-radius:5px;height:8px;margin-top:4px}
+  .progress-bar{height:8px;border-radius:5px;transition:width .3s}
+  .bar-ok{background:#28a745}
+  .bar-low{background:#ffc107}
+  .bar-critical{background:#dc3545}
+  @media(max-width:600px){h1{font-size:1.5em}.actions button{margin:2px;padding:6px 10px;font-size:12px}th,td{padding:8px 6px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>📦 Controle de Estoque</h1>
+    <p>Sistema de Gerenciamento de Materiais de Tecnologia</p>
+  </header>
+
+  <div class="content">
+
+    <!-- Email -->
+    <div class="config-section">
+      <h2>⚙️ Configurações de Notificação</h2>
+      <div class="input-group">
+        <input type="email" id="emailConfig" placeholder="Digite seu email para receber notificações">
+        <button onclick="saveEmail()">Salvar Email</button>
+      </div>
+      <p id="emailStatus" style="color:#28a745;margin-top:10px;"></p>
+    </div>
+
+    <!-- Adicionar -->
+    <div class="config-section">
+      <h2>➕ Adicionar Novo Material</h2>
+      <div class="input-group">
+        <input type="text"   id="materialNome"   placeholder="Nome do Material">
+        <input type="number" id="materialQtd"    placeholder="Quantidade" min="0">
+        <input type="number" id="materialMaximo" placeholder="Estoque Máximo" min="1" value="100">
+        <button onclick="addMaterial()">Adicionar</button>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats">
+      <div class="stat-card"><h3 id="totalMateriais">0</h3><p>Total de Materiais</p></div>
+      <div class="stat-card"><h3 id="materiaisBaixos">0</h3><p>Materiais com Alerta</p></div>
+      <div class="stat-card"><h3 id="totalItens">0</h3><p>Total de Itens em Estoque</p></div>
+    </div>
+
+    <!-- Busca -->
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="🔍 Pesquisar material..." onkeyup="renderMaterials()">
+    </div>
+
+    <!-- Tabela -->
+    <table id="materialsTable">
+      <thead>
+        <tr>
+          <th>Material</th>
+          <th>Quantidade</th>
+          <th>Estoque Máximo</th>
+          <th>Percentual</th>
+          <th>Status</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody id="materialsBody"></tbody>
+    </table>
+
+    <!-- Info -->
+    <div class="info-box" style="margin-top:30px;">
+      <strong>ℹ️ Armazenamento local:</strong> Os dados ficam salvos neste navegador automaticamente.
+      Use <strong>Exportar JSON</strong> para fazer backup e transferir para outro computador via <strong>Importar Dados</strong>.
+    </div>
+
+    <!-- Gerenciar Dados -->
+    <div class="config-section">
+      <h2>💾 Gerenciar Dados</h2>
+      <div class="data-controls">
+        <button class="btn-export" onclick="exportJSON()">💾 Exportar JSON (Backup)</button>
+        <button class="btn-export" onclick="exportCSV()">📊 Exportar CSV</button>
+        <input type="file" id="fileImport" accept=".json,.csv" style="display:none" onchange="importData(event)">
+        <button class="btn-export" onclick="document.getElementById('fileImport').click()">📤 Importar Dados (JSON/CSV)</button>
+        <button class="btn-remove" onclick="clearAllData()">🗑️ Limpar Tudo</button>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Modal Movimentação -->
+<div id="movimentacaoModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 id="modalTitle">Movimentação de Estoque</h3>
+      <button class="close-btn" onclick="closeModal()">&times;</button>
+    </div>
+    <div class="input-group">
+      <input type="number" id="modalQtd" placeholder="Quantidade" min="1">
+      <button id="modalConfirm" onclick="confirmarMovimentacao()">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Alerta -->
+<div id="alertModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3>⚠️ Alerta de Estoque Baixo</h3>
+      <button class="close-btn" onclick="closeAlertModal()">&times;</button>
+    </div>
+    <div id="alertContent"></div>
+  </div>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+//  BANCO DE DADOS — localStorage
+//  Todos os dados ficam salvos no navegador
+//  automaticamente, sem precisar de servidor.
+// ════════════════════════════════════════════
+
+const DB_KEY       = 'estoque_materials';
+const EMAIL_KEY    = 'estoque_email';
+
+let materials       = [];
+let userEmail       = '';
+let currentMaterial = null;
+let currentAction   = null;
+let nextId          = 1;
+
+// ── Persistência ─────────────────────────────
+function salvarDados() {
+  localStorage.setItem(DB_KEY, JSON.stringify(materials));
+}
+
+function carregarDados() {
+  try {
+    const raw = localStorage.getItem(DB_KEY);
+    materials = raw ? JSON.parse(raw) : [];
+    // garante IDs únicos
+    if (materials.length > 0) {
+      nextId = Math.max(...materials.map(m => m.id)) + 1;
+    }
+  } catch(e) {
+    materials = [];
+  }
+  userEmail = localStorage.getItem(EMAIL_KEY) || '';
+  if (userEmail) {
+    document.getElementById('emailConfig').value = userEmail;
+    document.getElementById('emailStatus').textContent = '✓ Email salvo';
+  }
+}
+
+// ── Email ────────────────────────────────────
+function saveEmail() {
+  const email = document.getElementById('emailConfig').value.trim();
+  if (!email || !validateEmail(email)) { alert('Por favor, insira um email válido!'); return; }
+  userEmail = email;
+  localStorage.setItem(EMAIL_KEY, email);
+  document.getElementById('emailStatus').textContent = '✓ Email salvo com sucesso!';
+}
+
+function validateEmail(e) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+}
+
+// ── Adicionar Material ────────────────────────
+function addMaterial() {
+  const nome   = document.getElementById('materialNome').value.trim();
+  const qtd    = parseInt(document.getElementById('materialQtd').value);
+  const maximo = parseInt(document.getElementById('materialMaximo').value);
+
+  if (!nome)            { alert('Informe o nome do material!'); return; }
+  if (isNaN(qtd)||qtd<0){ alert('Quantidade inválida!'); return; }
+  if (isNaN(maximo)||maximo<1){ alert('Estoque máximo inválido!'); return; }
+
+  materials.push({ id: nextId++, nome, quantidade: qtd, maximo });
+  materials.sort((a,b) => a.nome.localeCompare(b.nome, 'pt-BR', {sensitivity:'base'}));
+  salvarDados();
+  renderMaterials();
+  checkLowStock();
+
+  document.getElementById('materialNome').value   = '';
+  document.getElementById('materialQtd').value    = '';
+  document.getElementById('materialMaximo').value = '100';
+  document.getElementById('materialNome').focus();
+}
+
+// ── Renderização ──────────────────────────────
+function renderMaterials() {
+  const tbody      = document.getElementById('materialsBody');
+  tbody.innerHTML  = '';
+  const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+  const filtered   = materials.filter(m => m.nome.toLowerCase().includes(searchTerm));
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:#999;padding:30px;">Nenhum material cadastrado.</td></tr>';
+    updateStats();
+    return;
+  }
+
+  filtered.forEach(material => {
+    const pct      = (material.quantidade / material.maximo) * 100;
+    const row      = document.createElement('tr');
+    let statusClass = 'status-ok', statusText = 'OK', rowClass = '', barClass = 'bar-ok';
+
+    if      (pct <= 2)  { statusClass='status-critical'; statusText='CRÍTICO'; rowClass='critical-stock'; barClass='bar-critical'; }
+    else if (pct <= 10) { statusClass='status-low';      statusText='BAIXO';   rowClass='low-stock';      barClass='bar-low'; }
+
+    row.className = rowClass;
+    row.innerHTML = `
+      <td><strong>${escHtml(material.nome)}</strong></td>
+      <td>${material.quantidade}</td>
+      <td>${material.maximo}</td>
+      <td>
+        ${pct.toFixed(1)}%
+        <div class="progress-bar-bg"><div class="progress-bar ${barClass}" style="width:${Math.min(pct,100).toFixed(1)}%"></div></div>
+      </td>
+      <td><span class="status-badge ${statusClass}">${statusText}</span></td>
+      <td class="actions">
+        <button class="btn-entrada" onclick="openModal(${material.id},'entrada')">➕ Entrada</button>
+        <button class="btn-saida"   onclick="openModal(${material.id},'saida')">➖ Saída</button>
+        <button class="btn-remove"  onclick="removeMaterial(${material.id})">🗑️ Remover</button>
+      </td>`;
+    tbody.appendChild(row);
+  });
+  updateStats();
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function updateStats() {
+  document.getElementById('totalMateriais').textContent  = materials.length;
+  document.getElementById('materiaisBaixos').textContent = materials.filter(m=>(m.quantidade/m.maximo)*100<=10).length;
+  document.getElementById('totalItens').textContent      = materials.reduce((s,m)=>s+m.quantidade,0);
+}
+
+// ── Movimentação ──────────────────────────────
+function openModal(materialId, action) {
+  currentMaterial = materials.find(m => m.id === materialId);
+  currentAction   = action;
+  document.getElementById('modalTitle').textContent =
+    action==='entrada' ? '➕ Entrada de Material' : '➖ Saída de Material';
+  document.getElementById('modalQtd').value = '';
+  document.getElementById('movimentacaoModal').classList.add('active');
+  document.getElementById('modalQtd').focus();
+}
+
+function closeModal() {
+  document.getElementById('movimentacaoModal').classList.remove('active');
+  currentMaterial = null;
+  currentAction   = null;
+}
+
+function confirmarMovimentacao() {
+  const qtd = parseInt(document.getElementById('modalQtd').value);
+  if (isNaN(qtd) || qtd <= 0) { alert('Insira uma quantidade válida!'); return; }
+
+  const idx = materials.findIndex(m => m.id === currentMaterial.id);
+  if (idx === -1) { alert('Material não encontrado!'); return; }
+
+  if (currentAction === 'entrada') {
+    materials[idx].quantidade += qtd;
+  } else {
+    if (materials[idx].quantidade < qtd) {
+      alert('Quantidade insuficiente em estoque!\nDisponível: ' + materials[idx].quantidade);
+      return;
+    }
+    materials[idx].quantidade -= qtd;
+  }
+
+  salvarDados();
+  renderMaterials();
+  checkLowStock();
+  closeModal();
+}
+
+// ── Remover ───────────────────────────────────
+function removeMaterial(materialId) {
+  if (!confirm('Deseja realmente remover este material?')) return;
+  materials = materials.filter(m => m.id !== materialId);
+  salvarDados();
+  renderMaterials();
+  checkLowStock();
+}
+
+// ── Alertas de Estoque ────────────────────────
+function checkLowStock() {
+  const criticos = materials.filter(m => (m.quantidade/m.maximo)*100 <= 2);
+  const baixos   = materials.filter(m => { const p=(m.quantidade/m.maximo)*100; return p>2 && p<=10; });
+  if (criticos.length > 0 || baixos.length > 0) showLowStockAlert(criticos, baixos);
+}
+
+function showLowStockAlert(criticos, baixos) {
+  let html = '';
+  if (criticos.length > 0) {
+    html += '<div class="alert alert-danger"><h4>🔴 Materiais com estoque crítico (≤2%):</h4><ul>';
+    criticos.forEach(m => { const p=(m.quantidade/m.maximo)*100; html+=`<li><strong>${escHtml(m.nome)}</strong>: ${m.quantidade} unidades (${p.toFixed(1)}%)</li>`; });
+    html += '</ul></div>';
+  }
+  if (baixos.length > 0) {
+    html += '<div class="alert alert-warning"><h4>🟡 Materiais com estoque baixo (≤10%):</h4><ul>';
+    baixos.forEach(m => { const p=(m.quantidade/m.maximo)*100; html+=`<li><strong>${escHtml(m.nome)}</strong>: ${m.quantidade} unidades (${p.toFixed(1)}%)</li>`; });
+    html += '</ul></div>';
+  }
+  if (userEmail) html += `<button onclick="sendEmailNotification()" style="margin-top:15px;">📧 Enviar Email de Alerta</button>`;
+  document.getElementById('alertContent').innerHTML = html;
+  document.getElementById('alertModal').classList.add('active');
+}
+
+function closeAlertModal() { document.getElementById('alertModal').classList.remove('active'); }
+
+function sendEmailNotification() {
+  if (!userEmail) { alert('Configure seu email primeiro!'); return; }
+  const criticos = materials.filter(m => (m.quantidade/m.maximo)*100 <= 2);
+  const baixos   = materials.filter(m => { const p=(m.quantidade/m.maximo)*100; return p>2 && p<=10; });
+  let body = 'ALERTA DE ESTOQUE%0D%0A%0D%0A';
+  if (criticos.length>0) {
+    body += '🔴 MATERIAIS CRÍTICOS (≤2%):%0D%0A';
+    criticos.forEach(m => { const p=(m.quantidade/m.maximo)*100; body+=`- ${m.nome}: ${m.quantidade} un (${p.toFixed(1)}%)%0D%0A`; });
+    body += '%0D%0A';
+  }
+  if (baixos.length>0) {
+    body += '🟡 MATERIAIS BAIXOS (≤10%):%0D%0A';
+    baixos.forEach(m => { const p=(m.quantidade/m.maximo)*100; body+=`- ${m.nome}: ${m.quantidade} un (${p.toFixed(1)}%)%0D%0A`; });
+  }
+  body += '%0D%0AÉ necessário reabastecer estes materiais!';
+  const total = criticos.length + baixos.length;
+  window.open(`mailto:${userEmail}?subject=⚠️ ALERTA: ${total} material(is) precisam de atenção&body=${body}`);
+}
+
+// ── Exportar JSON (backup completo) ──────────
+function exportJSON() {
+  const data = { materials, userEmail, exportedAt: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `estoque_backup_${new Date().toISOString().split('T')[0]}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Exportar CSV ──────────────────────────────
+function exportCSV() {
+  let csv = 'Material,Quantidade,Estoque Máximo,Percentual,Status\n';
+  materials.forEach(m => {
+    const p = (m.quantidade/m.maximo)*100;
+    let s = 'OK';
+    if (p<=2) s='CRÍTICO'; else if (p<=10) s='BAIXO';
+    csv += `"${m.nome}",${m.quantidade},${m.maximo},${p.toFixed(1)}%,${s}\n`;
+  });
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8;'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `estoque_${new Date().toISOString().split('T')[0]}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ── Importar JSON ou CSV ──────────────────────
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const content = e.target.result;
+      let newMaterials = [], email = null;
+
+      if (file.name.endsWith('.json')) {
+        const data = JSON.parse(content);
+        if (!data.materials || !Array.isArray(data.materials)) { alert('Arquivo JSON inválido!'); return; }
+        newMaterials = data.materials;
+        email        = data.userEmail || null;
+      } else if (file.name.endsWith('.csv')) {
+        const lines = content.split('\n');
+        for (let i = 1; i < lines.length; i++) {
+          const line = lines[i].trim();
+          if (!line) continue;
+          const matches = line.match(/(".*?"|[^,]+)(?=\s*,|\s*$)/g);
+          if (matches && matches.length >= 3) {
+            const nome = matches[0].replace(/"/g,'').trim();
+            const qtd  = parseInt(matches[1]);
+            const max  = parseInt(matches[2]);
+            if (nome && !isNaN(qtd) && !isNaN(max) && max > 0) newMaterials.push({nome, quantidade:qtd, maximo:max});
+          }
+        }
+        if (newMaterials.length === 0) { alert('Nenhum material válido encontrado no CSV!'); return; }
+      } else {
+        alert('Use arquivos .json ou .csv'); return;
+      }
+
+      if (!confirm(`Importar ${newMaterials.length} material(is)? Isso substituirá os dados atuais.`)) return;
+
+      // reindexar IDs
+      materials = newMaterials.map((m, i) => ({
+        id: i + 1,
+        nome: String(m.nome||'').trim(),
+        quantidade: parseInt(m.quantidade)||0,
+        maximo: parseInt(m.maximo)||100
+      })).filter(m => m.nome && m.maximo > 0);
+
+      nextId = materials.length + 1;
+      materials.sort((a,b) => a.nome.localeCompare(b.nome,'pt-BR',{sensitivity:'base'}));
+      salvarDados();
+
+      if (email && validateEmail(email)) {
+        userEmail = email;
+        localStorage.setItem(EMAIL_KEY, email);
+        document.getElementById('emailConfig').value = email;
+        document.getElementById('emailStatus').textContent = '✓ Email salvo';
+      }
+
+      renderMaterials();
+      checkLowStock();
+      alert(`✅ ${materials.length} material(is) importado(s) com sucesso!`);
+    } catch(err) { alert('Erro ao importar: ' + err.message); }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+// ── Limpar Tudo ───────────────────────────────
+function clearAllData() {
+  if (!confirm('Tem certeza que deseja limpar TODOS os dados?\nEsta ação não pode ser desfeita!')) return;
+  materials = [];
+  nextId    = 1;
+  userEmail = '';
+  localStorage.removeItem(DB_KEY);
+  localStorage.removeItem(EMAIL_KEY);
+  document.getElementById('emailConfig').value    = '';
+  document.getElementById('emailStatus').textContent = '';
+  renderMaterials();
+  alert('Todos os dados foram removidos.');
+}
+
+// ── Fechar modal com ESC ──────────────────────
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal(); closeAlertModal(); }
+});
+
+// ── Enter no campo de quantidade do modal ─────
+document.getElementById('modalQtd').addEventListener('keydown', e => {
+  if (e.key === 'Enter') confirmarMovimentacao();
+});
+
+// ── Inicialização ─────────────────────────────
+carregarDados();
+renderMaterials();
+checkLowStock();
+</script>
+</body>
+</html>
